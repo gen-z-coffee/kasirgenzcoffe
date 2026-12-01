@@ -384,8 +384,10 @@
       </div>
     </div>
     <div class="topbar-actions">
-      <span class="printer-status" id="printerStatus"><span class="dot"></span><span id="printerStatusText">Printer belum terhubung</span></span>
-      <button class="btn-connect" id="btnConnectPrinter" type="button">Hubungkan Printer</button>
+      <span class="printer-status" id="printerStatus1"><span class="dot"></span><span id="printerStatusText1">Printer 1 (Struk): belum terhubung</span></span>
+      <button class="btn-connect" id="btnConnectPrinter1" type="button">Hubungkan Printer 1</button>
+      <span class="printer-status" id="printerStatus2"><span class="dot"></span><span id="printerStatusText2">Printer 2 (Dapur): belum terhubung</span></span>
+      <button class="btn-connect" id="btnConnectPrinter2" type="button">Hubungkan Printer 2</button>
     </div>
   </div>
 </header>
@@ -719,8 +721,11 @@
     </div>
     <div id="doneReceiptSlot"></div>
     <div class="btn-row">
-      <button class="btn btn-green" id="btnPrintBT" type="button">Cetak Bluetooth</button>
+      <button class="btn btn-green" id="btnPrintBT" type="button">Cetak Struk (Printer 1)</button>
       <button class="btn btn-outline" id="btnPrintBrowser" type="button">Cetak Browser</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" id="btnPrintKitchen" type="button">Cetak Tiket Dapur (Printer 2)</button>
     </div>
     <div class="btn-row">
       <button class="btn btn-amber" id="btnNewOrder" type="button">Pesanan Baru</button>
@@ -737,8 +742,11 @@
     </div>
     <div id="viewReceiptSlot"></div>
     <div class="btn-row">
-      <button class="btn btn-green" id="btnViewPrintBT" type="button">Cetak Bluetooth</button>
+      <button class="btn btn-green" id="btnViewPrintBT" type="button">Cetak Struk (Printer 1)</button>
       <button class="btn btn-outline" id="btnViewPrintBrowser" type="button">Cetak Browser</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" id="btnViewPrintKitchen" type="button">Cetak Tiket Dapur (Printer 2)</button>
     </div>
   </div>
 </div>
@@ -1264,6 +1272,41 @@ function receiptText(order){
   L.push('');
   return L.join('\n');
 }
+/* Tiket dapur: hanya daftar pesanan untuk dibuat — tanpa harga & pembayaran. */
+function kitchenText(order){
+  var L = [];
+  function line(l, r, w){
+    w = w || 32;
+    l = String(l); r = String(r);
+    var spaces = w - l.length - r.length;
+    if (spaces < 1) spaces = 1;
+    return l + new Array(spaces+1).join(' ') + r;
+  }
+  function center(t, w){
+    w = w || 32;
+    var p = Math.max(0, Math.floor((w - t.length)/2));
+    return new Array(p+1).join(' ') + t;
+  }
+  var dash = new Array(33).join('-');
+  var star = new Array(33).join('*');
+  L.push(star);
+  L.push(center('TIKET DAPUR'));
+  L.push(center('GEN Z COFFEE'));
+  L.push(star);
+  L.push(line('Pesanan #'+order.num, fmtTime(order.date)));
+  L.push(line('Pemesan', displayCustomerName(order)));
+  L.push(line(order.type, displayTable(order) || '-'));
+  L.push(center(fmtDateTime(order.date)));
+  L.push(dash);
+  order.items.forEach(function(it){
+    L.push(it.qty+' x '+it.name);
+  });
+  L.push(dash);
+  L.push(center('SELESAIKAN PESANAN INI'));
+  L.push('');
+  L.push('');
+  return L.join('\n');
+}
 </script>
 
 <script>
@@ -1475,6 +1518,8 @@ $('payConfirm').addEventListener('click', function(){
   $('receiptTitle').textContent = 'Pembayaran Berhasil — Pesanan #'+order.num;
   openModal('receiptModalOverlay');
   toast('Pembayaran pesanan #'+order.num+' berhasil.');
+  /* Tiket dapur otomatis ke Printer 2 kalau printer dapur sudah pernah dihubungkan. */
+  if (printerDapur.device && !printerDapur.manualOff) printKitchen(order);
 });
 $('receiptClose').addEventListener('click', function(){ closeModal('receiptModalOverlay'); });
 $('btnNewOrder').addEventListener('click', function(){ closeModal('receiptModalOverlay'); });
@@ -1492,8 +1537,17 @@ $('btnPrintViewBack').addEventListener('click', function(){ $('printView').style
 $('btnPrintBrowser').addEventListener('click', function(){ printBrowser(lastOrder); });
 $('btnViewPrintBrowser').addEventListener('click', function(){ printBrowser(viewOrder); });
 
-/* ---- Printer Bluetooth (Web Bluetooth + ESC/POS) ---- */
-var btDevice = null, btChar = null;
+/* ---- Printer Bluetooth (Web Bluetooth + ESC/POS) ----
+   Dua printer terpisah: Printer 1 untuk struk pelanggan,
+   Printer 2 untuk tiket dapur. Tiap slot punya perangkat,
+   status, dan sambung-ulang otomatisnya sendiri. */
+function makePrinterSlot(short, label, statusId, textId, btnId){
+  return { short:short, label:label, device:null, char:null,
+           manualOff:false, reconnecting:false,
+           statusId:statusId, textId:textId, btnId:btnId };
+}
+var printerStruk = makePrinterSlot('Printer 1', 'Printer 1 (Struk)', 'printerStatus1', 'printerStatusText1', 'btnConnectPrinter1');
+var printerDapur = makePrinterSlot('Printer 2', 'Printer 2 (Dapur)', 'printerStatus2', 'printerStatusText2', 'btnConnectPrinter2');
 var BT_SERVICES = [
   '0000ffe0-0000-1000-8000-00805f9b34fb',
   '0000fff0-0000-1000-8000-00805f9b34fb',
@@ -1501,12 +1555,14 @@ var BT_SERVICES = [
   '49535343-fe7d-4ae5-8fa9-9fafd205e455',
   '0000ff00-0000-1000-8000-00805f9b34fb'
 ];
-function setPrinterStatus(connected, label){
-  var el = $('printerStatus');
+function btSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function setPrinterStatus(slot, connected, label){
+  var el = $(slot.statusId);
   el.classList.toggle('on', !!connected);
-  $('printerStatusText').textContent = label || (connected ? 'Printer terhubung' : 'Printer belum terhubung');
-  $('btnConnectPrinter').textContent = connected ? 'Putuskan Printer' : 'Hubungkan Printer';
+  $(slot.textId).textContent = label || (connected ? slot.label+': terhubung' : slot.label+': belum terhubung');
+  $(slot.btnId).textContent = connected ? 'Putuskan '+slot.short : 'Hubungkan '+slot.short;
 }
+function otherPrinterSlot(slot){ return slot===printerStruk ? printerDapur : printerStruk; }
 function escposBytes(text){
   var enc = new TextEncoder();
   var init = new Uint8Array([0x1B, 0x40]);           /* ESC @ init */
@@ -1516,73 +1572,179 @@ function escposBytes(text){
   all.set(init, 0); all.set(body, init.length); all.set(cut, init.length + body.length);
   return all;
 }
-async function connectPrinter(){
-  if (btDevice && btDevice.gatt && btDevice.gatt.connected){
-    try { btDevice.gatt.disconnect(); } catch(e){}
-    btDevice = null; btChar = null;
-    setPrinterStatus(false);
-    toast('Printer diputuskan.');
+async function findPrintChar(server){
+  var services = await server.getPrimaryServices();
+  for (var i=0;i<services.length;i++){
+    try {
+      var chars = await services[i].getCharacteristics();
+      for (var j=0;j<chars.length;j++){
+        if (chars[j].properties.write || chars[j].properties.writeWithoutResponse) return chars[j];
+      }
+    } catch(e){}
+  }
+  return null;
+}
+async function openPrinter(device){
+  var server = await device.gatt.connect();
+  var ch = await findPrintChar(server);
+  if (!ch) throw new Error('Karakteristik tulis printer tidak ditemukan');
+  return ch;
+}
+function watchPrinterDevice(slot, device){
+  if (device._gzWatched) return;
+  device._gzWatched = true;
+  device.addEventListener('gattserverdisconnected', function(){
+    slot.char = null;
+    if (slot.manualOff){ setPrinterStatus(slot, false); return; }
+    setPrinterStatus(slot, false, slot.label+' terputus — menyambung ulang…');
+    toast('Koneksi '+slot.label+' terputus, menyambung ulang otomatis…', true);
+    tryReconnectPrinter(slot, false);
+  });
+}
+/* Sambungkan lagi ke printer yang sudah pernah dipilih, tanpa membuka daftar perangkat. */
+async function tryReconnectPrinter(slot, silent){
+  if (!slot.device || slot.manualOff || slot.reconnecting) return false;
+  if (slot.device.gatt && slot.device.gatt.connected && slot.char) return true;
+  slot.reconnecting = true;
+  setPrinterStatus(slot, false, 'Menyambung ulang '+slot.label+'…');
+  for (var attempt=0; attempt<3; attempt++){
+    try {
+      slot.char = await openPrinter(slot.device);
+      setPrinterStatus(slot, true, slot.label+' terhubung: ' + (slot.device.name || 'Thermal'));
+      slot.reconnecting = false;
+      if (!silent) toast(slot.label+' tersambung lagi: ' + (slot.device.name || 'Thermal'));
+      return true;
+    } catch(e){
+      slot.char = null;
+      if (attempt < 2) await btSleep(1200);
+    }
+  }
+  slot.reconnecting = false;
+  setPrinterStatus(slot, false, slot.label+' terputus — tap Hubungkan '+slot.short);
+  if (!silent) toast(slot.label+' belum tersambung. Pastikan printer menyala, lalu tap "Hubungkan '+slot.short+'".', true);
+  return false;
+}
+async function connectPrinter(slot){
+  if (slot.device && slot.device.gatt && slot.device.gatt.connected){
+    slot.manualOff = true;
+    try { slot.device.gatt.disconnect(); } catch(e){}
+    slot.char = null;
+    setPrinterStatus(slot, false);
+    toast(slot.label+' diputuskan.');
     return;
   }
   if (!navigator.bluetooth){
     toast('Browser ini tidak mendukung Web Bluetooth. Pakai Chrome di Android atau laptop, atau gunakan Cetak Browser.', true);
     return;
   }
+  slot.manualOff = false;
+  /* Printer yang tadi dipilih masih diingat: coba sambungkan langsung dulu. */
+  if (slot.device && await tryReconnectPrinter(slot, true)) return;
   try {
-    setPrinterStatus(false, 'Mencari printer…');
-    btDevice = await navigator.bluetooth.requestDevice({
+    setPrinterStatus(slot, false, 'Mencari '+slot.label+'…');
+    var device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: BT_SERVICES
     });
-    btDevice.addEventListener('gattserverdisconnected', function(){
-      btChar = null; setPrinterStatus(false);
-      toast('Koneksi printer terputus.', true);
-    });
-    var server = await btDevice.gatt.connect();
-    var services = await server.getPrimaryServices();
-    btChar = null;
-    for (var i=0;i<services.length && !btChar;i++){
-      try {
-        var chars = await services[i].getCharacteristics();
-        for (var j=0;j<chars.length;j++){
-          if (chars[j].properties.write || chars[j].properties.writeWithoutResponse){ btChar = chars[j]; break; }
-        }
-      } catch(e){}
+    /* Satu printer fisik tidak bisa dipakai untuk dua slot sekaligus. */
+    var other = otherPrinterSlot(slot);
+    if (other.device && other.device.id === device.id){
+      setPrinterStatus(slot, false);
+      toast('Printer itu sudah dipakai sebagai '+other.label+'. Pilih printer yang lain untuk '+slot.label+'.', true);
+      return;
     }
-    if (!btChar) throw new Error('Karakteristik tulis printer tidak ditemukan');
-    setPrinterStatus(true, 'Printer terhubung: ' + (btDevice.name || 'Thermal'));
-    toast('Printer terhubung: ' + (btDevice.name || 'Thermal'));
+    slot.device = device;
+    watchPrinterDevice(slot, slot.device);
+    slot.char = await openPrinter(slot.device);
+    setPrinterStatus(slot, true, slot.label+' terhubung: ' + (slot.device.name || 'Thermal'));
+    toast(slot.label+' terhubung: ' + (slot.device.name || 'Thermal'));
   } catch(e){
-    btChar = null;
-    setPrinterStatus(false);
+    slot.char = null;
+    setPrinterStatus(slot, false);
     if (e && e.name === 'NotFoundError') toast('Tidak ada printer yang dipilih.', true);
-    else toast('Gagal menghubungkan printer. Pastikan printer menyala & Bluetooth aktif, lalu coba lagi.', true);
+    else toast('Gagal menghubungkan '+slot.label+'. Pastikan printer menyala & Bluetooth aktif, lalu coba lagi.', true);
   }
 }
-$('btnConnectPrinter').addEventListener('click', connectPrinter);
-async function printBluetooth(order){
+$('btnConnectPrinter1').addEventListener('click', function(){ connectPrinter(printerStruk); });
+$('btnConnectPrinter2').addEventListener('click', function(){ connectPrinter(printerDapur); });
+async function sendToPrinter(slot, bytes){
+  /* Potongan kecil + jeda antar kiriman: potongan besar yang dikirim
+     bertubi-tubi membuat buffer printer thermal penuh dan koneksi putus. */
+  var chunkSize = 100;
+  for (var i=0;i<bytes.length;i+=chunkSize){
+    var chunk = bytes.slice(i, i+chunkSize);
+    if (slot.char.properties.writeWithoutResponse && slot.char.writeValueWithoutResponse)
+      await slot.char.writeValueWithoutResponse(chunk);
+    else
+      await slot.char.writeValue(chunk);
+    if (i + chunkSize < bytes.length) await btSleep(30);
+  }
+}
+/* kind: 'struk' -> Printer 1, 'dapur' -> Printer 2 */
+async function printToPrinter(slot, order, kind){
   if (!order) return;
-  if (!btChar){
-    toast('Printer belum terhubung. Tap "Hubungkan Printer" di atas dulu.', true);
+  var what = (kind==='dapur') ? 'Tiket dapur' : 'Struk';
+  if (!slot.device){
+    toast(slot.label+' belum terhubung. Tap "Hubungkan '+slot.short+'" di atas dulu.', true);
     return;
   }
-  try {
-    var bytes = escposBytes(receiptText(order));
-    var chunkSize = 180;
-    for (var i=0;i<bytes.length;i+=chunkSize){
-      var chunk = bytes.slice(i, i+chunkSize);
-      if (btChar.properties.writeWithoutResponse && btChar.writeValueWithoutResponse)
-        await btChar.writeValueWithoutResponse(chunk);
-      else
-        await btChar.writeValue(chunk);
+  /* Kalau koneksi sempat putus (mis. habis transaksi sebelumnya), sambungkan ulang dulu. */
+  if (!slot.char || !(slot.device.gatt && slot.device.gatt.connected)){
+    var okBack = await tryReconnectPrinter(slot, true);
+    if (!okBack){
+      toast(slot.label+' terputus dan belum tersambung lagi. Pastikan printer menyala, lalu coba cetak lagi.', true);
+      return;
     }
-    toast('Struk pesanan #'+order.num+' terkirim ke printer.');
+  }
+  var bytes = escposBytes(kind==='dapur' ? kitchenText(order) : receiptText(order));
+  try {
+    await sendToPrinter(slot, bytes);
+    toast(what+' pesanan #'+order.num+' terkirim ke '+slot.label+'.');
   } catch(e){
-    toast('Gagal mencetak lewat Bluetooth. Coba hubungkan ulang printernya.', true);
+    /* Koneksi putus di tengah kirim: sambungkan ulang lalu kirim ulang sekali. */
+    slot.char = null;
+    var okRetry = await tryReconnectPrinter(slot, true);
+    if (okRetry){
+      try {
+        await sendToPrinter(slot, bytes);
+        toast(what+' pesanan #'+order.num+' terkirim ke '+slot.label+'.');
+        return;
+      } catch(e2){}
+    }
+    toast('Gagal mencetak ke '+slot.label+'. Pastikan printer menyala, lalu coba lagi.', true);
   }
 }
+function printBluetooth(order){ return printToPrinter(printerStruk, order, 'struk'); }
+function printKitchen(order){ return printToPrinter(printerDapur, order, 'dapur'); }
 $('btnPrintBT').addEventListener('click', function(){ printBluetooth(lastOrder); });
 $('btnViewPrintBT').addEventListener('click', function(){ printBluetooth(viewOrder); });
+$('btnPrintKitchen').addEventListener('click', function(){ printKitchen(lastOrder); });
+$('btnViewPrintKitchen').addEventListener('click', function(){ printKitchen(viewOrder); });
+/* Printer yang pernah diizinkan di browser ini diingat, jadi tidak perlu
+   memilih ulang dari daftar perangkat setiap membuka kasir. Perangkat
+   pertama yang tersimpan dipakai untuk Printer 1, kedua untuk Printer 2. */
+if (navigator.bluetooth && navigator.bluetooth.getDevices){
+  navigator.bluetooth.getDevices().then(function(devices){
+    if (!devices) return;
+    var slots = [printerStruk, printerDapur];
+    for (var i=0;i<devices.length && i<slots.length;i++){
+      var slot = slots[i];
+      if (slot.device) continue;
+      slot.device = devices[i];
+      watchPrinterDevice(slot, slot.device);
+      setPrinterStatus(slot, false, slot.label+' tersimpan: ' + (slot.device.name || 'Thermal') + ' — tap Hubungkan '+slot.short);
+    }
+  }).catch(function(){});
+}
+/* Balik ke tab kasir setelah layar mati/pindah aplikasi: sambungkan ulang bila putus. */
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState !== 'visible') return;
+  [printerStruk, printerDapur].forEach(function(slot){
+    if (slot.device && !slot.manualOff && !(slot.device.gatt && slot.device.gatt.connected)){
+      tryReconnectPrinter(slot, true);
+    }
+  });
+});
 
 /* ==================== RIWAYAT & BATALKAN ==================== */
 function renderHistory(){
@@ -2081,9 +2243,11 @@ renderMemberOptions();
 renderHistory();
 renderKasBanner();
 renderBillBadge();
-setPrinterStatus(false);
+setPrinterStatus(printerStruk, false);
+setPrinterStatus(printerDapur, false);
 if (!navigator.bluetooth){
-  $('printerStatusText').textContent = 'Bluetooth tidak didukung browser ini';
+  $('printerStatusText1').textContent = 'Bluetooth tidak didukung browser ini';
+  $('printerStatusText2').textContent = 'Bluetooth tidak didukung browser ini';
 }
 </script>
 </body>
