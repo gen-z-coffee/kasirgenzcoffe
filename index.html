@@ -529,14 +529,6 @@
             <label for="cartCustomerName">Nama Pemesan <span class="opt">(opsional)</span></label>
             <input id="cartCustomerName" type="text" placeholder="Contoh: Budi" autocomplete="off" />
           </div>
-          <div class="field">
-            <label for="cartTable">Meja (opsional)</label>
-            <input id="cartTable" type="text" placeholder="Contoh: Meja 3" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="cartMember">Member (opsional, dapat poin)</label>
-            <select id="cartMember"><option value="">— Bukan member —</option></select>
-          </div>
           <div class="cart-lines" id="cartLines"></div>
           <div class="cart-adjust">
             <div class="adj-block">
@@ -1426,6 +1418,7 @@ $('orderTypeSeg').addEventListener('click', function(e){
 });
 function renderMemberOptions(){
   var sel = $('cartMember');
+  if (!sel) return; /* dropdown Member dihapus dari keranjang */
   var cur = sel.value;
   var html = '<option value="">— Bukan member —</option>';
   state.members.forEach(function(mb){
@@ -1534,8 +1527,8 @@ $('btnSaveBill').addEventListener('click', function(){
   if (!items.length){ toast('Keranjang masih kosong, pilih menu dulu.', true); return; }
   var customerName = currentCustomerName();
   var table = currentTable();
-  if (!customerName && !table){ toast('Isi dulu Nama Pemesan atau Meja untuk menyimpan bill.', true); $('cartCustomerName').focus(); return; }
-  var billTitle = customerName ? customerName : table;
+  if (!customerName){ toast('Isi dulu Nama Pemesan untuk menyimpan bill.', true); $('cartCustomerName').focus(); return; }
+  var billTitle = customerName;
   if (cartFromBillId){
     var existing = null;
     state.openBills.forEach(function(b){ if (b.id===cartFromBillId) existing = b; });
@@ -1715,7 +1708,7 @@ function previewOrder(){
     table: currentTable(),
     label: currentTable(),
     memberName: (function(){
-      var sel = $('cartMember').value; var nm = '';
+      var selEl = $('cartMember'); var sel = selEl ? selEl.value : ''; var nm = '';
       if (sel) state.members.forEach(function(mb){ if (mb.id===sel) nm = mb.name; });
       return nm;
     })(),
@@ -1863,7 +1856,7 @@ $('payConfirm').addEventListener('click', function(){
     }
     if (t>0){ cashGiven = t; change = Math.max(0, sum - total); }
   }
-  var memberSel = $('cartMember').value;
+  var memberSelEl = $('cartMember'); var memberSel = memberSelEl ? memberSelEl.value : '';
   var memberName = '';
   if (memberSel){
     state.members.forEach(function(mb){ if (mb.id===memberSel) memberName = mb.name; });
@@ -2434,7 +2427,6 @@ function renderEditForm(order){
   slot.style.display='block';
   var singleMethod = order.payments.length===1 ? order.payments[0].method : 'Campuran';
   var html = '<div class="field"><label>Nama Pemesan</label><input id="editCustName" type="text" value="'+esc(displayCustomerName(order))+'" /></div>'
-    + '<div class="field"><label>Meja</label><input id="editTable" type="text" value="'+esc(displayTable(order))+'" /></div>'
     + '<div class="field"><label>Cara Bayar</label><select id="editMethod">'
     + ['Tunai','QRIS','Transfer'].map(function(m){ return '<option value="'+m+'"'+(singleMethod===m?' selected':'')+'>'+m+'</option>'; }).join('')
     + (singleMethod==='Campuran' ? '<option value="Campuran" selected>Campuran (tidak diubah)</option>' : '')
@@ -2591,7 +2583,7 @@ function saveEditOrder(){
   order.discType = editDiscType; order.discValue = editDiscValue; order.discAmount = eb.discAmount;
   order.total = newTotal;
   order.customerName = ($('editCustName') ? $('editCustName').value.trim() : displayCustomerName(order)) || 'Tanpa Nama';
-  order.table = $('editTable') ? $('editTable').value.trim() : '';
+  /* kolom Meja dihapus: meja pesanan lama dipertahankan apa adanya */
   saveState();
   closeEditForm();
   viewOrder = order;
@@ -2860,7 +2852,7 @@ $('billList').addEventListener('click', function(e){
     $('discValue').value = cartDisc.value ? String(cartDisc.value) : '';
     document.querySelectorAll('#discTypeSeg button').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-dtype')===cartDisc.type); });
     $('cartCustomerName').value = (typeof bill.customerName === 'string') ? bill.customerName : (bill.label || '');
-    $('cartTable').value = displayTable(bill);
+    var ctEl = $('cartTable'); if (ctEl) ctEl.value = displayTable(bill);
     document.querySelectorAll('#orderTypeSeg button').forEach(function(x){
       x.classList.toggle('active', x.getAttribute('data-type')===cartType);
     });
