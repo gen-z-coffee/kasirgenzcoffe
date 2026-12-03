@@ -210,6 +210,8 @@
   .cart-line .cl-name{font-weight:700;font-size:14px;}
   .cart-line .cl-unit{font-size:12px;color:var(--muted);}
   .cart-line .cl-total{font-weight:800;font-size:14px;white-space:nowrap;}
+  .cl-note{width:100%;border:1.5px solid var(--line2);border-radius:8px;padding:7px 10px;font-size:13px;background:var(--surface);margin:6px 0 8px;}
+  .receipt .r-item-note{font-size:12px;color:#7a5c2e;font-style:italic;padding-left:10px;}
   .qty-ctrl{display:flex;align-items:center;gap:2px;flex:none;}
   .qty-ctrl button{
     width:38px;height:38px;min-height:38px;border-radius:9px;border:1.5px solid var(--line2);
@@ -1226,6 +1228,7 @@ function clearCustomerFields(){
   var a = $('cartCustomerName'); if (a) a.value = '';
   var b = $('cartTable'); if (b) b.value = '';
   resetCartAdjust();
+  cartNotes = {};
 }
 /* Nama pemesan untuk ditampilkan: pakai customerName baru;
    pesanan/bill lama yang hanya punya "label" diperlakukan label-nya sebagai nama. */
@@ -1258,13 +1261,14 @@ function cartItems(){
   var arr = [];
   Object.keys(cart).forEach(function(id){
     var m = menuById(id);
-    if (m && cart[id] > 0) arr.push({id:id, name:m.name, price:m.price, qty:cart[id]});
+    if (m && cart[id] > 0) arr.push({id:id, name:m.name, price:m.price, qty:cart[id], cat:m.cat, note:(cartNotes[id]||'').trim()});
   });
   return arr;
 }
 /* ---- Tambah Harga & Diskon (per pesanan) ---- */
 var cartExtra = {label:'', amount:0};   /* biaya tambahan, 1 baris per pesanan */
 var cartDisc = {type:'%', value:0};     /* diskon: '%' atau 'Rp' */
+var cartNotes = {}; /* catatan per makanan, menuId -> teks */
 function calcTotals(itemsSum, extraAmount, discType, discValue){
   var base = itemsSum + (extraAmount||0);
   var disc = 0;
@@ -1435,7 +1439,7 @@ function renderCart(){
   } else {
     var html = '';
     items.forEach(function(it){
-      html += '<div class="cart-line">'
+      html += '<div class="cart-line-wrap"><div class="cart-line">'
         + '<div class="cl-info"><div class="cl-name">'+esc(it.name)+'</div>'
         + '<div class="cl-unit">'+rp(it.price)+' / item</div></div>'
         + '<div class="qty-ctrl">'
@@ -1444,6 +1448,8 @@ function renderCart(){
         + '<button type="button" data-inc="'+it.id+'" aria-label="Tambah">+</button>'
         + '</div>'
         + '<div class="cl-total">'+rp(it.price*it.qty)+'</div>'
+        + '</div>'
+        + (it.cat==='Makanan' ? '<input class="cl-note" type="text" data-note-id="'+it.id+'" placeholder="Catatan: misal tidak pedas" value="'+esc(it.note||'')+'" />' : '')
         + '</div>';
     });
     box.innerHTML = html;
@@ -1481,6 +1487,11 @@ $('cartLines').addEventListener('click', function(e){
     if (cart[id2] <= 0) delete cart[id2];
   } else return;
   renderMenus(); renderCart();
+});
+$('cartLines').addEventListener('input', function(e){
+  var inp = e.target.closest('.cl-note');
+  if (!inp) return;
+  cartNotes[inp.getAttribute('data-note-id')] = inp.value;
 });
 /* ---- Tambah Harga & Diskon di keranjang ---- */
 var extraFormOpen = false;
@@ -1576,6 +1587,7 @@ function receiptHTML(order, opts){
   order.items.forEach(function(it){
     html += '<div class="r-item-name">'+esc(it.name)+'</div>';
     html += '<div class="r-item-sub"><span>'+it.qty+' x '+rpPlain(it.price)+'</span><span>'+rpPlain(it.price*it.qty)+'</span></div>';
+    if (it.note) html += '<div class="r-item-note">Catatan: '+esc(it.note)+'</div>';
   });
   html += '<hr>';
   html += '<div class="r-row"><span>Subtotal</span><span>'+rp(order.subtotal != null ? order.subtotal : order.total)+'</span></div>';
@@ -1631,6 +1643,7 @@ function receiptText(order){
   order.items.forEach(function(it){
     L.push(it.name);
     L.push(line('  '+it.qty+' x '+rpPlain(it.price), rpPlain(it.price*it.qty)));
+    if (it.note) L.push('  * ' + it.note);
   });
   L.push(dash);
   L.push(line('Subtotal', rp(order.subtotal != null ? order.subtotal : order.total)));
@@ -1678,6 +1691,7 @@ function kitchenText(order){
   L.push(dash);
   order.items.forEach(function(it){
     L.push(it.qty+' x '+it.name);
+    if (it.note) L.push('  * ' + it.note);
   });
   if (order.extraAmount) L.push('1 x ' + (order.extraLabel||'Tambahan'));
   L.push(dash);
@@ -2408,7 +2422,7 @@ function editTotal(){ return editBreakdown().total; }
 function openEditOrder(order){
   if (!order || order.status==='cancelled'){ toast('Pesanan yang dibatalkan tidak bisa diedit.', true); return; }
   editOrderId = order.id;
-  editItems = order.items.map(function(it){ return {id:it.id, name:it.name, price:it.price, qty:it.qty}; });
+  editItems = order.items.map(function(it){ return {id:it.id, name:it.name, price:it.price, qty:it.qty, cat:it.cat || (menuById(it.id)||{}).cat, note:it.note||''}; });
   editExtraLabel = order.extraLabel || '';
   editExtraAmount = order.extraAmount || 0;
   editDiscType = order.discType || '%';
@@ -2491,7 +2505,7 @@ function renderEditItems(){
   else {
     var htm = '';
     editItems.forEach(function(it){
-      htm += '<div class="cart-line">'
+      htm += '<div class="cart-line-wrap"><div class="cart-line">'
         + '<div class="cl-info"><div class="cl-name">'+esc(it.name)+'</div><div class="cl-unit">'+rp(it.price)+' / item</div></div>'
         + '<div class="qty-ctrl">'
         + '<button type="button" data-edit-dec="'+it.id+'" aria-label="Kurangi">\u2212</button>'
@@ -2500,6 +2514,8 @@ function renderEditItems(){
         + '</div>'
         + '<div class="cl-total">'+rp(it.price*it.qty)+'</div>'
         + '<button type="button" class="btn-red-soft" data-edit-del="'+it.id+'" aria-label="Hapus">\u2715</button>'
+        + '</div>'
+        + (it.cat==='Makanan' ? '<input class="cl-note edit-note" type="text" data-edit-note-id="'+it.id+'" placeholder="Catatan: misal tidak pedas" value="'+esc(it.note||'')+'" />' : '')
         + '</div>';
     });
     box.innerHTML = htm;
@@ -2521,6 +2537,12 @@ $('editOrderSlot').addEventListener('click', function(e){
   if (inc){ editItems.forEach(function(it){ if (it.id===inc.getAttribute('data-edit-inc')) it.qty += 1; }); renderEditItems(); }
   else if (dec){ editItems.forEach(function(it){ if (it.id===dec.getAttribute('data-edit-dec')) it.qty -= 1; }); editItems = editItems.filter(function(it){ return it.qty>0; }); renderEditItems(); }
   else if (del){ var did = del.getAttribute('data-edit-del'); editItems = editItems.filter(function(it){ return it.id!==did; }); renderEditItems(); }
+});
+$('editOrderSlot').addEventListener('input', function(e){
+  var inp = e.target.closest('.edit-note');
+  if (!inp) return;
+  var id = inp.getAttribute('data-edit-note-id');
+  editItems.forEach(function(it){ if (it.id===id) it.note = inp.value; });
 });
 function closeEditForm(){
   var slot = $('editOrderSlot');
@@ -2576,7 +2598,7 @@ function saveEditOrder(){
     }
   }
   if (order.cashGiven != null) order.change = Math.max(0, order.cashGiven - newTotal);
-  order.items = editItems.map(function(it){ return {id:it.id, name:it.name, price:it.price, qty:it.qty}; });
+  order.items = editItems.map(function(it){ return {id:it.id, name:it.name, price:it.price, qty:it.qty, cat:it.cat, note:(it.note||'').trim()}; });
   var eb = editBreakdown();
   order.subtotal = eb.subtotal;
   order.extraLabel = editExtraLabel; order.extraAmount = eb.extra;
@@ -2842,7 +2864,7 @@ $('billList').addEventListener('click', function(e){
     state.openBills.forEach(function(b){ if (b.id===id) bill = b; });
     if (!bill) return;
     cart = {};
-    bill.items.forEach(function(it){ cart[it.id] = it.qty; });
+    bill.items.forEach(function(it){ cart[it.id] = it.qty; if (it.note) cartNotes[it.id] = it.note; });
     cartType = bill.type;
     cartFromBillId = bill.id;
     cartExtra = {label: bill.extraLabel||'', amount: bill.extraAmount||0};
