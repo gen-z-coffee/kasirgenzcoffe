@@ -46,10 +46,11 @@
   .mono{font-family:"JetBrains Mono",ui-monospace,monospace;}
 
   /* ---------- Header ---------- */
+  /* Header ikut ke-scroll ke atas (dulu sticky dan menutupi bar tab saat
+     isinya membungkus 2 baris). Di HP memang sudah seperti ini. */
   .topbar{
     background:var(--green);color:#fff;
     padding:14px 16px 12px;
-    position:sticky;top:0;z-index:40;
   }
   .topbar-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1180px;margin:0 auto;}
   .brand{display:flex;align-items:center;gap:11px;min-width:0;}
@@ -64,7 +65,10 @@
     display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);
     border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;
     padding:7px 12px;font-size:13px;font-weight:600;min-height:40px;
+    max-width:100%;
   }
+  /* Teks diagnosis printer bisa panjang: biarkan membungkus, jangan meluber. */
+  .printer-status span:not(.dot){overflow-wrap:anywhere;}
   .printer-status .dot{width:9px;height:9px;border-radius:50%;background:#F5B04C;flex:none;}
   .printer-status.on .dot{background:#4ADE80;}
   .btn-connect{
@@ -76,11 +80,7 @@
   /* ---------- Tabs ---------- */
   .tabs{
     background:var(--surface);border-bottom:1px solid var(--line);
-    position:sticky;top:76px;z-index:39;
-  }
-  @media(max-width:700px){
-    .topbar{position:static;}
-    .tabs{top:0;}
+    position:sticky;top:0;z-index:39;
   }
   .tabs-inner{max-width:1180px;margin:0 auto;display:flex;gap:4px;padding:8px 12px;flex-wrap:wrap;}
   .tab-btn{
@@ -100,9 +100,32 @@
 
   /* ---------- Kasir layout ---------- */
   .kasir-grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start;}
-  @media(min-width:960px){
+  /* Tablet (768px ke atas, termasuk tablet portrait): keranjang pindah ke
+     samping menu, bukan di bawah daftar menu. align-items:stretch membuat
+     kolom kanan setinggi baris, jadi .cart-card benar-benar bisa menempel
+     saat daftar menu di-scroll (sebelumnya pembungkusnya hanya setinggi
+     isi keranjang, jadi sticky tidak punya ruang gerak). */
+  @media(min-width:768px){
+    .kasir-grid{grid-template-columns:minmax(0,1fr) 340px;align-items:stretch;}
+    .cart-card{
+      position:sticky;top:calc(var(--tabsH,56px) + 16px);z-index:5;
+      max-height:calc(100vh - var(--tabsH,56px) - 32px);overflow-y:auto;
+    }
+  }
+  @media(min-width:1100px){
     .kasir-grid{grid-template-columns:minmax(0,1fr) 380px;}
-    .cart-card{position:sticky;top:150px;}
+    .menu-grid{grid-template-columns:repeat(3,1fr);}
+  }
+  /* Keranjang lebih ringkas di tablet (768-1099px): padding dan kolom isian
+     lebih kecil supaya tidak makan tempat. */
+  @media(min-width:768px) and (max-width:1099px){
+    .cart-card{padding:12px;}
+    .cart-card .field{margin-top:10px;}
+    .cart-card .field-customer{padding:10px;}
+    .cart-card .field-customer input{min-height:46px;font-size:15px;}
+    .cart-card .cart-total-row .val{font-size:19px;}
+    .cart-card .qty-ctrl button{width:34px;height:34px;min-height:34px;font-size:15px;}
+    .cart-card .btn{min-height:44px;padding:10px 14px;font-size:14px;}
   }
   .card{
     background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
@@ -112,7 +135,13 @@
   .card h3{font-size:15px;font-weight:700;}
   .card-sub{color:var(--muted);font-size:13px;margin-top:3px;}
 
-  .cat-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+  /* Tombol kategori ikut menempel di bawah bar tab saat scroll. Tinggi bar
+     tab beda-beda (1 baris di layar lebar, 2-3 baris di HP) jadi offsetnya
+     diukur JS lewat --tabsH. */
+  .cat-row{
+    display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 4px;padding:8px 0;
+    position:sticky;top:var(--tabsH,56px);z-index:38;background:var(--surface);
+  }
   .cat-btn{
     border:1.5px solid var(--line2);background:var(--surface);border-radius:999px;
     padding:7px 14px;font-weight:700;font-size:13.5px;color:var(--ink2);min-height:40px;
@@ -123,7 +152,9 @@
     background:var(--surface);margin-bottom:12px;
   }
   .menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;}
-  @media(min-width:640px){.menu-grid{grid-template-columns:repeat(3,1fr);}}
+  /* 3 kolom hanya saat menu selebar layar penuh (HP landscape) atau desktop
+     lebar; di tablet 768-1099px menu cukup 2 kolom supaya tombol tidak sempit. */
+  @media(min-width:640px) and (max-width:767px){.menu-grid{grid-template-columns:repeat(3,1fr);}}
   .menu-item{
     border:1.5px solid var(--line);border-radius:12px;background:var(--surface2);
     padding:11px 12px 12px;text-align:left;display:flex;flex-direction:column;gap:3px;
@@ -192,6 +223,19 @@
   }
   .cart-total-row .lbl{font-weight:700;font-size:15px;}
   .cart-total-row .val{font-weight:800;font-size:22px;color:var(--green);}
+  /* ---- Tambah Harga & Diskon di keranjang ---- */
+  .cart-adjust{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px;}
+  .adj-block .adj-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:14px;}
+  .adj-mini{min-height:36px;padding:6px 12px;font-size:13px;}
+  .adj-form{display:flex;flex-direction:column;gap:8px;margin-top:8px;}
+  .adj-form input{width:100%;border:1.5px solid var(--line2);border-radius:10px;padding:9px 12px;background:var(--surface);}
+  .adj-applied{margin-top:8px;font-size:13.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .adj-disc-row{display:flex;gap:8px;margin-top:8px;}
+  .adj-disc-row .seg{flex:none;}
+  .adj-disc-row input{flex:1;min-width:0;border:1.5px solid var(--line2);border-radius:10px;padding:9px 12px;background:var(--surface);}
+  .adj-breakdown{display:flex;flex-direction:column;gap:2px;font-size:14px;}
+  .bd-row{display:flex;justify-content:space-between;gap:8px;}
+  .bd-row.disc{color:var(--red);font-weight:700;}
   .field{margin-top:12px;}
   .field label{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:5px;}
   .field input,.field select{
@@ -494,6 +538,28 @@
             <select id="cartMember"><option value="">— Bukan member —</option></select>
           </div>
           <div class="cart-lines" id="cartLines"></div>
+          <div class="cart-adjust">
+            <div class="adj-block">
+              <div class="adj-head"><span>Tambah Harga</span><button type="button" class="btn btn-outline adj-mini" id="btnToggleExtra">+ Tambah</button></div>
+              <div class="adj-form" id="extraForm" style="display:none">
+                <input id="extraLabel" type="text" placeholder="Keterangan (misal: Biaya bungkus)" autocomplete="off" />
+                <input id="extraAmount" type="number" inputmode="numeric" min="0" placeholder="Nominal Rp" />
+                <button type="button" class="btn btn-outline" id="btnAddExtra">Tambah ke Pesanan</button>
+              </div>
+              <div class="adj-applied" id="extraApplied" style="display:none"></div>
+            </div>
+            <div class="adj-block">
+              <div class="adj-head"><span>Diskon</span></div>
+              <div class="adj-disc-row">
+                <div class="seg" id="discTypeSeg">
+                  <button type="button" data-dtype="%" class="active">%</button>
+                  <button type="button" data-dtype="Rp">Rp</button>
+                </div>
+                <input id="discValue" type="number" inputmode="numeric" min="0" placeholder="0" />
+              </div>
+            </div>
+            <div class="adj-breakdown" id="cartBreakdown"></div>
+          </div>
           <div class="cart-total-row">
             <span class="lbl">Total Bayar</span>
             <span class="val" id="cartTotal">Rp0</span>
@@ -914,6 +980,7 @@ function cloneDefaultMenus(){
 var MENUS = cloneDefaultMenus();
 var CATS = ['Semua','Kopi','Non-Kopi','Makanan','Paket'];
 var SHOP_ADDR = 'Jl. Diponegoro, Kesugihan, Kuripan Kidul, Cilacap';
+var WIFI_PASSWORD = 'kopinyamaryoto';
 var LS_KEY = 'kasir_genz_link_v1';
 
 /* ==================== STATE ==================== */
@@ -1166,6 +1233,7 @@ function currentTable(){
 function clearCustomerFields(){
   var a = $('cartCustomerName'); if (a) a.value = '';
   var b = $('cartTable'); if (b) b.value = '';
+  resetCartAdjust();
 }
 /* Nama pemesan untuk ditampilkan: pakai customerName baru;
    pesanan/bill lama yang hanya punya "label" diperlakukan label-nya sebagai nama. */
@@ -1202,8 +1270,34 @@ function cartItems(){
   });
   return arr;
 }
-function cartTotal(){
+/* ---- Tambah Harga & Diskon (per pesanan) ---- */
+var cartExtra = {label:'', amount:0};   /* biaya tambahan, 1 baris per pesanan */
+var cartDisc = {type:'%', value:0};     /* diskon: '%' atau 'Rp' */
+function calcTotals(itemsSum, extraAmount, discType, discValue){
+  var base = itemsSum + (extraAmount||0);
+  var disc = 0;
+  var v = Number(discValue)||0;
+  if (v > 0){
+    if (discType === '%'){ v = Math.min(v, 100); disc = Math.round(base * v / 100); }
+    else disc = Math.min(v, base);
+  }
+  return {subtotal: itemsSum, extra: extraAmount||0, discAmount: disc, total: Math.max(0, base - disc)};
+}
+function cartSubtotal(){
   return cartItems().reduce(function(s,it){ return s + it.price*it.qty; }, 0);
+}
+function cartTotal(){
+  return calcTotals(cartSubtotal(), cartExtra.amount, cartDisc.type, cartDisc.value).total;
+}
+function resetCartAdjust(){
+  cartExtra = {label:'', amount:0};
+  cartDisc = {type:'%', value:0};
+  extraFormOpen = false;
+  var ef = $('extraForm'); if (ef) ef.style.display = 'none';
+  var dv = $('discValue'); if (dv) dv.value = '';
+  document.querySelectorAll('#discTypeSeg button').forEach(function(x){
+    x.classList.toggle('active', x.getAttribute('data-dtype')==='%');
+  });
 }
 function openSession(){
   for (var i=state.sessions.length-1;i>=0;i--){
@@ -1362,6 +1456,23 @@ function renderCart(){
     box.innerHTML = html;
   }
   $('cartTotal').textContent = rp(cartTotal());
+  var t = calcTotals(cartSubtotal(), cartExtra.amount, cartDisc.type, cartDisc.value);
+  var bd = '<div class="bd-row"><span>Subtotal</span><span>'+rp(t.subtotal)+'</span></div>';
+  if (t.extra>0) bd += '<div class="bd-row"><span>'+esc(cartExtra.label||'Tambahan')+'</span><span>'+rp(t.extra)+'</span></div>';
+  if (t.discAmount>0) bd += '<div class="bd-row disc"><span>Diskon'+(cartDisc.type==='%'?' '+cartDisc.value+'%':'')+'</span><span>-'+rp(t.discAmount)+'</span></div>';
+  var bdBox = $('cartBreakdown'); if (bdBox) bdBox.innerHTML = bd;
+  var ea = $('extraApplied');
+  if (ea){
+    if (t.extra>0){
+      ea.style.display='flex';
+      ea.innerHTML = '<span>Tambahan: '+esc(cartExtra.label||'Tanpa keterangan')+' \u2014 '+rp(t.extra)+'</span><button type="button" class="btn-red-soft" id="btnRemoveExtra" style="min-height:34px;padding:4px 10px;font-size:12.5px">Hapus</button>';
+      var ef2 = $('extraForm'); if (ef2) ef2.style.display='none';
+      var tg = $('btnToggleExtra'); if (tg) tg.style.display='none';
+    } else {
+      ea.style.display='none'; ea.innerHTML='';
+      var tg2 = $('btnToggleExtra'); if (tg2) tg2.style.display='';
+    }
+  }
 }
 $('cartLines').addEventListener('click', function(e){
   var inc = e.target.closest('[data-inc]');
@@ -1377,6 +1488,41 @@ $('cartLines').addEventListener('click', function(e){
     if (cart[id2] <= 0) delete cart[id2];
   } else return;
   renderMenus(); renderCart();
+});
+/* ---- Tambah Harga & Diskon di keranjang ---- */
+var extraFormOpen = false;
+$('btnToggleExtra').addEventListener('click', function(){
+  extraFormOpen = !extraFormOpen;
+  $('extraForm').style.display = extraFormOpen ? 'flex' : 'none';
+  if (extraFormOpen) $('extraLabel').focus();
+});
+$('btnAddExtra').addEventListener('click', function(){
+  var amt = Math.max(0, Number($('extraAmount').value)||0);
+  if (amt <= 0){ toast('Isi dulu nominal tambah harganya.', true); $('extraAmount').focus(); return; }
+  cartExtra = {label: $('extraLabel').value.trim(), amount: amt};
+  $('extraLabel').value = ''; $('extraAmount').value = '';
+  extraFormOpen = false; $('extraForm').style.display = 'none';
+  renderCart();
+  toast('Tambahan '+rp(amt)+' ditambahkan.');
+});
+$('extraApplied').addEventListener('click', function(e){
+  if (!e.target.closest('#btnRemoveExtra')) return;
+  cartExtra = {label:'', amount:0};
+  renderCart();
+});
+$('discTypeSeg').addEventListener('click', function(e){
+  var b = e.target.closest('[data-dtype]');
+  if (!b) return;
+  cartDisc.type = b.getAttribute('data-dtype');
+  document.querySelectorAll('#discTypeSeg button').forEach(function(x){ x.classList.toggle('active', x===b); });
+  renderCart();
+});
+$('discValue').addEventListener('input', function(){
+  var v = Math.max(0, Number(this.value)||0);
+  if (cartDisc.type==='%') v = Math.min(v, 100);
+  cartDisc.value = v;
+  if (String(v)!==this.value) this.value = String(v);
+  renderCart();
 });
 $('btnClearCart').addEventListener('click', function(){
   cart = {}; cartFromBillId = null; clearCustomerFields();
@@ -1395,6 +1541,7 @@ $('btnSaveBill').addEventListener('click', function(){
     state.openBills.forEach(function(b){ if (b.id===cartFromBillId) existing = b; });
     if (existing){
       existing.items = items; existing.type = cartType; existing.total = cartTotal(); existing.updatedAt = new Date().toISOString();
+      existing.extraLabel = cartExtra.label; existing.extraAmount = cartExtra.amount; existing.discType = cartDisc.type; existing.discValue = cartDisc.value;
       existing.customerName = customerName; existing.table = table; existing.label = table;
       saveState();
       cart = {}; cartFromBillId = null; clearCustomerFields();
@@ -1407,6 +1554,7 @@ $('btnSaveBill').addEventListener('click', function(){
   state.openBills.push({
     id: 'bill-'+Date.now()+'-'+state.billCounter,
     customerName: customerName, table: table, label: table, type: cartType, items: items, total: cartTotal(),
+    extraLabel: cartExtra.label, extraAmount: cartExtra.amount, discType: cartDisc.type, discValue: cartDisc.value,
     createdAt: new Date().toISOString()
   });
   saveState();
@@ -1437,7 +1585,9 @@ function receiptHTML(order, opts){
     html += '<div class="r-item-sub"><span>'+it.qty+' x '+rpPlain(it.price)+'</span><span>'+rpPlain(it.price*it.qty)+'</span></div>';
   });
   html += '<hr>';
-  html += '<div class="r-row"><span>Subtotal</span><span>'+rp(order.total)+'</span></div>';
+  html += '<div class="r-row"><span>Subtotal</span><span>'+rp(order.subtotal != null ? order.subtotal : order.total)+'</span></div>';
+  if (order.extraAmount) html += '<div class="r-row"><span>'+esc(order.extraLabel||'Tambahan')+'</span><span>'+rp(order.extraAmount)+'</span></div>';
+  if (order.discAmount) html += '<div class="r-row"><span>Diskon'+(order.discType==='%'?' '+order.discValue+'%':'')+'</span><span>-'+rp(order.discAmount)+'</span></div>';
   html += '<div class="r-row r-total"><span>TOTAL BAYAR</span><span>'+rp(order.total)+'</span></div>';
   html += '<hr>';
   if (order.status==='cancelled'){
@@ -1455,6 +1605,7 @@ function receiptHTML(order, opts){
     }
   }
   html += '<hr>';
+  html += '<div class="r-center">Password WiFi: '+esc(WIFI_PASSWORD)+'</div>';
   html += '<div class="r-thanks">Terima kasih sudah mampir!</div>';
   html += '</div>';
   return html;
@@ -1489,7 +1640,9 @@ function receiptText(order){
     L.push(line('  '+it.qty+' x '+rpPlain(it.price), rpPlain(it.price*it.qty)));
   });
   L.push(dash);
-  L.push(line('Subtotal', rp(order.total)));
+  L.push(line('Subtotal', rp(order.subtotal != null ? order.subtotal : order.total)));
+  if (order.extraAmount) L.push(line(order.extraLabel||'Tambahan', rp(order.extraAmount)));
+  if (order.discAmount) L.push(line('Diskon'+(order.discType==='%' ? ' '+order.discValue+'%' : ''), '-'+rp(order.discAmount)));
   L.push(line('TOTAL BAYAR', rp(order.total)));
   L.push(dash);
   order.payments.forEach(function(p){ L.push(line(p.method, rp(p.amount))); });
@@ -1498,6 +1651,7 @@ function receiptText(order){
     L.push(line('Kembalian', rp(order.change || 0)));
   }
   L.push(dash);
+  L.push(center('Password WiFi: ' + WIFI_PASSWORD));
   L.push(center('Terima kasih'));
   L.push('');
   L.push('');
@@ -1532,6 +1686,7 @@ function kitchenText(order){
   order.items.forEach(function(it){
     L.push(it.qty+' x '+it.name);
   });
+  if (order.extraAmount) L.push('1 x ' + (order.extraLabel||'Tambahan'));
   L.push(dash);
   L.push(center('SELESAIKAN PESANAN INI'));
   L.push('');
@@ -1550,6 +1705,10 @@ function previewOrder(){
     num: state.orderCounter + 1,
     date: new Date().toISOString(),
     items: cartItems(),
+    subtotal: cartSubtotal(),
+    extraLabel: cartExtra.label, extraAmount: cartExtra.amount,
+    discType: cartDisc.type, discValue: cartDisc.value,
+    discAmount: calcTotals(cartSubtotal(), cartExtra.amount, cartDisc.type, cartDisc.value).discAmount,
     total: cartTotal(),
     type: cartType,
     customerName: currentCustomerName(),
@@ -1715,6 +1874,10 @@ $('payConfirm').addEventListener('click', function(){
     num: state.orderCounter,
     date: new Date().toISOString(),
     items: items, total: total,
+    subtotal: cartSubtotal(),
+    extraLabel: cartExtra.label, extraAmount: cartExtra.amount,
+    discType: cartDisc.type, discValue: cartDisc.value,
+    discAmount: calcTotals(cartSubtotal(), cartExtra.amount, cartDisc.type, cartDisc.value).discAmount,
     type: cartType,
     customerName: currentCustomerName(),
     table: currentTable(),
@@ -1794,6 +1957,31 @@ function setPrinterStatus(slot, connected, label){
   $(slot.btnId).textContent = connected ? 'Putuskan '+slot.short : 'Hubungkan '+slot.short;
 }
 function otherPrinterSlot(slot){ return slot===printerStruk ? printerDapur : printerStruk; }
+/* Diagnosis printer yang menetap di baris status (bukan cuma toast 3 detik),
+   supaya kalau gagal tersambung, penyebabnya kebaca langsung di layar dan
+   bisa dilaporkan persis ke Abang. */
+function printerDiag(slot, err, pickedName){
+  var name = (err && err.name) || '';
+  var msg = (err && err.message) || '';
+  var who = pickedName ? " ke '" + pickedName + "'" : '';
+  var text;
+  if (name === 'NotFoundError'){
+    text = slot.label + ': batal memilih printer.';
+  } else if (name === 'NetworkError'){
+    text = slot.label + ': gagal tersambung' + who + ' — printer kemungkinan masih tersambung ke HP lain, di luar jangkauan, atau mati. Restart printer, putuskan Bluetooth-nya dari HP lain, lalu coba lagi.';
+  } else if (name === 'SecurityError'){
+    text = slot.label + ': gagal' + who + ' — izin Bluetooth ditolak / halaman bukan HTTPS. Buka kasir lewat link https dan izinkan Bluetooth saat diminta.';
+  } else if (name === 'NotSupportedError' || name === 'InvalidStateError'){
+    text = slot.label + ': gagal' + who + ' — Bluetooth HP tidak aktif atau tidak didukung. Nyalakan Bluetooth lalu coba lagi.';
+  } else if (msg.indexOf('Karakteristik tulis') !== -1){
+    text = slot.label + ': tersambung' + who + ' tapi printer tidak cocok (layanan tulis tidak ditemukan). Coba printer lain.';
+  } else {
+    text = slot.label + ': gagal tersambung' + who + ' (' + (name || 'Error') + (msg ? ': ' + msg : '') + '). Screenshot baris ini dan kirim ke Abang.';
+  }
+  slot.lastError = text;
+  setPrinterStatus(slot, false, text);
+  return text;
+}
 function escposBytes(text){
   var enc = new TextEncoder();
   var init = new Uint8Array([0x1B, 0x40]);           /* ESC @ init */
@@ -1838,6 +2026,7 @@ async function tryReconnectPrinter(slot, silent){
   if (slot.device.gatt && slot.device.gatt.connected && slot.char) return true;
   slot.reconnecting = true;
   setPrinterStatus(slot, false, 'Menyambung ulang '+slot.label+'…');
+  var lastErr = null;
   for (var attempt=0; attempt<3; attempt++){
     try {
       slot.char = await openPrinter(slot.device);
@@ -1846,13 +2035,14 @@ async function tryReconnectPrinter(slot, silent){
       if (!silent) toast(slot.label+' tersambung lagi: ' + (slot.device.name || 'Thermal'));
       return true;
     } catch(e){
+      lastErr = e;
       slot.char = null;
       if (attempt < 2) await btSleep(1200);
     }
   }
   slot.reconnecting = false;
-  setPrinterStatus(slot, false, slot.label+' terputus — tap Hubungkan '+slot.short);
-  if (!silent) toast(slot.label+' belum tersambung. Pastikan printer menyala, lalu tap "Hubungkan '+slot.short+'".', true);
+  printerDiag(slot, lastErr, slot.device && slot.device.name);
+  if (!silent) toast(slot.lastError, true);
   return false;
 }
 async function connectPrinter(slot){
@@ -1871,16 +2061,18 @@ async function connectPrinter(slot){
   slot.manualOff = false;
   /* Printer yang tadi dipilih masih diingat: coba sambungkan langsung dulu. */
   if (slot.device && await tryReconnectPrinter(slot, true)) return;
+  var picked = null;
   try {
     setPrinterStatus(slot, false, 'Mencari '+slot.label+'…');
     var device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: BT_SERVICES
     });
+    picked = device;
     /* Satu printer fisik tidak bisa dipakai untuk dua slot sekaligus. */
     var other = otherPrinterSlot(slot);
     if (other.device && other.device.id === device.id){
-      setPrinterStatus(slot, false);
+      setPrinterStatus(slot, false, slot.label+': printer itu sudah dipakai sebagai '+other.label+'. Pilih printer yang lain.');
       toast('Printer itu sudah dipakai sebagai '+other.label+'. Pilih printer yang lain untuk '+slot.label+'.', true);
       return;
     }
@@ -1891,9 +2083,11 @@ async function connectPrinter(slot){
     toast(slot.label+' terhubung: ' + (slot.device.name || 'Thermal'));
   } catch(e){
     slot.char = null;
-    setPrinterStatus(slot, false);
+    /* Penyebab persisnya ditulis menetap di baris status, bukan cuma toast
+       yang hilang 3 detik — Vian tinggal screenshot baris itu. */
+    printerDiag(slot, e, picked && picked.name);
     if (e && e.name === 'NotFoundError') toast('Tidak ada printer yang dipilih.', true);
-    else toast('Gagal menghubungkan '+slot.label+'. Pastikan printer menyala & Bluetooth aktif, lalu coba lagi.', true);
+    else toast(slot.lastError, true);
   }
 }
 $('btnConnectPrinter1').addEventListener('click', function(){ connectPrinter(printerStruk); });
@@ -2212,11 +2406,20 @@ function findOrderById(id){
   state.orders.forEach(function(o){ if (o.id===id) f = o; });
   return f;
 }
-function editTotal(){ return editItems.reduce(function(s,it){ return s+it.price*it.qty; }, 0); }
+var editExtraLabel = '', editExtraAmount = 0, editDiscType = '%', editDiscValue = 0;
+function editBreakdown(){
+  var sub = editItems.reduce(function(s,it){ return s+it.price*it.qty; }, 0);
+  return calcTotals(sub, editExtraAmount, editDiscType, editDiscValue);
+}
+function editTotal(){ return editBreakdown().total; }
 function openEditOrder(order){
   if (!order || order.status==='cancelled'){ toast('Pesanan yang dibatalkan tidak bisa diedit.', true); return; }
   editOrderId = order.id;
   editItems = order.items.map(function(it){ return {id:it.id, name:it.name, price:it.price, qty:it.qty}; });
+  editExtraLabel = order.extraLabel || '';
+  editExtraAmount = order.extraAmount || 0;
+  editDiscType = order.discType || '%';
+  editDiscValue = order.discValue || 0;
   viewOrder = order;
   closeEditForm();
   $('viewReceiptSlot').innerHTML = receiptHTML(order, {});
@@ -2242,12 +2445,34 @@ function renderEditForm(order){
     + MENUS.map(function(m){ return '<option value="'+m.id+'">'+esc(m.name)+' \u2014 '+rp(m.price)+'</option>'; }).join('')
     + '</select></div>'
     + '<div class="btn-row"><button type="button" class="btn btn-green" id="btnEditAddItem">+ Tambah ke Pesanan</button></div>'
+    + '<h3 style="margin:14px 0 8px">Tambah Harga & Diskon</h3>'
+    + '<div class="field"><label>Tambah Harga \u2014 keterangan</label><input id="editExtraLabel" type="text" value="'+esc(editExtraLabel)+'" placeholder="Misal: Biaya bungkus" /></div>'
+    + '<div class="field"><label>Tambah Harga \u2014 nominal (Rp)</label><input id="editExtraAmount" type="number" inputmode="numeric" min="0" value="'+editExtraAmount+'" /></div>'
+    + '<div class="field"><label>Diskon</label><div style="display:flex;gap:8px"><div class="seg" id="editDiscTypeSeg"><button type="button" data-dtype="%"'+(editDiscType==='%'?' class="active"':'')+'>%</button><button type="button" data-dtype="Rp"'+(editDiscType==='Rp'?' class="active"':'')+'>Rp</button></div><input id="editDiscValue" type="number" inputmode="numeric" min="0" value="'+editDiscValue+'" style="flex:1;min-width:0" /></div></div>'
+    + '<div class="adj-breakdown" id="editBreakdown" style="margin-top:4px"></div>'
     + '<div class="cart-total-row"><span class="lbl">Total Baru</span><span class="val" id="editTotalVal">'+rp(editTotal())+'</span></div>'
     + '<div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-green" id="btnEditSave">Simpan Perubahan</button>'
     + '<button type="button" class="btn btn-outline" id="btnEditCancel">Batal</button></div>'
     + '<p class="card-sub">Stok dan poin member menyesuaikan otomatis dengan selisih perubahan.</p>';
   slot.innerHTML = html;
   renderEditItems();
+  var eExtraLabel = $('editExtraLabel'), eExtraAmount = $('editExtraAmount'),
+      eDiscSeg = $('editDiscTypeSeg'), eDiscValue = $('editDiscValue');
+  if (eExtraLabel) eExtraLabel.addEventListener('input', function(){ editExtraLabel = this.value; });
+  if (eExtraAmount) eExtraAmount.addEventListener('input', function(){ editExtraAmount = Math.max(0, Number(this.value)||0); renderEditItems(); });
+  if (eDiscSeg) eDiscSeg.addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-dtype]'); if (!b) return;
+    editDiscType = b.getAttribute('data-dtype');
+    eDiscSeg.querySelectorAll('button').forEach(function(x){ x.classList.toggle('active', x===b); });
+    renderEditItems();
+  });
+  if (eDiscValue) eDiscValue.addEventListener('input', function(){
+    var v = Math.max(0, Number(this.value)||0);
+    if (editDiscType==='%') v = Math.min(v, 100);
+    editDiscValue = v;
+    if (String(v)!==this.value) this.value = String(v);
+    renderEditItems();
+  });
   $('btnEditAddItem').addEventListener('click', function(){
     var mid = $('editAddMenu').value;
     if (!mid) return;
@@ -2288,6 +2513,14 @@ function renderEditItems(){
     box.innerHTML = htm;
   }
   var tv = $('editTotalVal'); if (tv) tv.textContent = rp(editTotal());
+  var bd = $('editBreakdown');
+  if (bd){
+    var t = editBreakdown();
+    var h = '<div class="bd-row"><span>Subtotal</span><span>'+rp(t.subtotal)+'</span></div>';
+    if (t.extra>0) h += '<div class="bd-row"><span>'+esc(editExtraLabel||'Tambahan')+'</span><span>'+rp(t.extra)+'</span></div>';
+    if (t.discAmount>0) h += '<div class="bd-row disc"><span>Diskon'+(editDiscType==='%'?' '+editDiscValue+'%':'')+'</span><span>-'+rp(t.discAmount)+'</span></div>';
+    bd.innerHTML = h;
+  }
 }
 $('editOrderSlot').addEventListener('click', function(e){
   var inc = e.target.closest('[data-edit-inc]');
@@ -2303,6 +2536,7 @@ function closeEditForm(){
   var vr = $('viewReceiptSlot'); if (vr) vr.style.display='';
   document.querySelectorAll('#viewModalOverlay .modal > .btn-row').forEach(function(r){ r.style.display=''; });
   editOrderId = null; editItems = [];
+  editExtraLabel = ''; editExtraAmount = 0; editDiscType = '%'; editDiscValue = 0;
 }
 function saveEditOrder(){
   var order = findOrderById(editOrderId);
@@ -2351,6 +2585,10 @@ function saveEditOrder(){
   }
   if (order.cashGiven != null) order.change = Math.max(0, order.cashGiven - newTotal);
   order.items = editItems.map(function(it){ return {id:it.id, name:it.name, price:it.price, qty:it.qty}; });
+  var eb = editBreakdown();
+  order.subtotal = eb.subtotal;
+  order.extraLabel = editExtraLabel; order.extraAmount = eb.extra;
+  order.discType = editDiscType; order.discValue = editDiscValue; order.discAmount = eb.discAmount;
   order.total = newTotal;
   order.customerName = ($('editCustName') ? $('editCustName').value.trim() : displayCustomerName(order)) || 'Tanpa Nama';
   order.table = $('editTable') ? $('editTable').value.trim() : '';
@@ -2615,6 +2853,12 @@ $('billList').addEventListener('click', function(e){
     bill.items.forEach(function(it){ cart[it.id] = it.qty; });
     cartType = bill.type;
     cartFromBillId = bill.id;
+    cartExtra = {label: bill.extraLabel||'', amount: bill.extraAmount||0};
+    cartDisc = {type: bill.discType||'%', value: bill.discValue||0};
+    extraFormOpen = false;
+    $('extraForm').style.display = 'none';
+    $('discValue').value = cartDisc.value ? String(cartDisc.value) : '';
+    document.querySelectorAll('#discTypeSeg button').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-dtype')===cartDisc.type); });
     $('cartCustomerName').value = (typeof bill.customerName === 'string') ? bill.customerName : (bill.label || '');
     $('cartTable').value = displayTable(bill);
     document.querySelectorAll('#orderTypeSeg button').forEach(function(x){
@@ -2886,6 +3130,15 @@ $('expenseList').addEventListener('click', function(e){
   saveState(); renderFinance();
   toast('Biaya dihapus.');
 });
+
+/* Ukur tinggi bar tab untuk offset tombol kategori yang menempel. */
+function syncStickyOffsets(){
+  var t = document.querySelector('.tabs');
+  if (t) document.documentElement.style.setProperty('--tabsH', t.offsetHeight + 'px');
+}
+window.addEventListener('resize', syncStickyOffsets);
+window.addEventListener('orientationchange', syncStickyOffsets);
+syncStickyOffsets();
 
 /* ==================== INIT ==================== */
 loadState();
